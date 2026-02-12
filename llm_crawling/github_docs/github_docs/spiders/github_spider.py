@@ -1,37 +1,39 @@
+from typing import Any, Generator
 from urllib.parse import urljoin
 
 import scrapy
+from scrapy.http import Response
 
 
 class GithubSpider(scrapy.Spider):
-    name = 'github_spider'
-    start_urls = ['https://docs.github.com/en/rest?apiVersion=2022-11-28']
+    name: str = 'github_spider'
+    start_urls: list[str] = ['https://docs.github.com/en/rest?apiVersion=2022-11-28']
 
-    def parse(self, response):
+    def parse(self, response: Response) -> Generator[scrapy.Request, None, None]:
+        """Extract all hyperlinks from the page and follow them."""
         # Extract all hyperlinks from the page
-        links = response.css('a::attr(href)').getall()
+        links: list[str] = response.css('a::attr(href)').getall()
 
         # Iterate through each link and follow it to get the title and metadata
         for link in links:
             # Combine the base URL with the relative URL to get the full URL
-            full_url = urljoin(response.url, link)
+            full_url: str = urljoin(response.url, link)
 
             # Follow the link and call the 'parse_link' method to extract title and metadata
             yield response.follow(full_url, self.parse_link)
 
-    def parse_link(self, response):
-        """This method will parse each individual URL to get the title and metadata"""
+    def parse_link(self, response: Response) -> Generator[dict[str, str], None, None]:
+        """Parse each individual URL to get the title and metadata."""
 
         # Extract the title from heading tags (e.g., <h1>, <h2>, <h3>, etc.)
-        title = response.css('h1::text, h2::text, h3::text').getall()
-        title = ' '.join(title).strip()  # Join all heading texts as the title
+        title: str = ' '.join(response.css('h1::text, h2::text, h3::text').getall()).strip()
         title = self.clean_text(title)  # Clean any unwanted \n or \t
 
         # Extract metadata (description) from <meta> tags in the <head> section
-        metadata = response.css('meta[name="description"]::attr(content)').get()  # Get content of description meta tag
+        metadata: str | None = response.css('meta[name="description"]::attr(content)').get()
         if not metadata:
             metadata = response.css(
-                'meta[name="keywords"]::attr(content)').get()  # If description is not available, fall back to keywords
+                'meta[name="keywords"]::attr(content)').get()  # Fall back to keywords
         if not metadata:
             # Fallback text if no metadata found
             metadata = "No metadata available for this URL."
@@ -45,7 +47,7 @@ class GithubSpider(scrapy.Spider):
             'metadata': metadata
         }
 
-    def clean_text(self, text):
-        """Cleans unwanted newline and tab characters from text"""
-        # Replace newline characters and tabs with an empty string
+    def clean_text(self, text: str) -> str:
+        """Cleans unwanted newline and tab characters from text."""
+        # Replace newline characters and tabs with a space
         return text.replace('\n', ' ').replace('\t', ' ').strip()

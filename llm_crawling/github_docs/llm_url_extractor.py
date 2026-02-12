@@ -2,38 +2,45 @@ import openai
 import json
 import os
 import logging
+from typing import Any
 from dotenv import load_dotenv
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger()
+logger: logging.Logger = logging.getLogger()
 
 # Load environment variables
 load_dotenv()
 
 # OpenAI Client initialization
-client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client: openai.OpenAI = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 
-def load_json(file_path):
+def load_json(file_path: str) -> list[dict[str, str]]:
     """Load data from the input JSON file."""
     logger.info(f"Loading JSON data from {file_path}")
     try:
         with open(file_path, 'r', encoding='utf-8') as file:
-            items = json.load(file)
+            items: list[dict[str, Any]] = json.load(file)
             logger.info(f"Loaded {len(items)} items from the file")
             # Extract URL, title, and description
-            data = [{"url": x['url'], "title": x.get('title', ''), "description": x.get('metadata', '')} for x in
-                    items]
+            data: list[dict[str, str]] = [
+                {
+                    "url": x['url'],
+                    "title": x.get('title', ''),
+                    "description": x.get('metadata', ''),
+                }
+                for x in items
+            ]
             return data
     except Exception as e:
         logger.error(f"Error loading JSON file: {e}")
         raise
 
 
-def is_scm_related(title,doc_content):
+def is_scm_related(title: str, doc_content: str) -> bool:
     """Determine if the documentation content is related to SCM."""
-    prompt = f"""
+    prompt: str = f"""
     Determine whether the following documentation content is related to Source Code Management (SCM).
     If it is related to SCM (such as organisation, repositories, commits, pull requests, branches, etc.), return 'SCM Related web page links' from the given list of input urls.
     Otherwise, return 'Not SCM Related'.
@@ -55,7 +62,7 @@ def is_scm_related(title,doc_content):
         )
 
         # Get the response text
-        extracted_text = response.choices[0].message.content.strip()
+        extracted_text: str = response.choices[0].message.content.strip()
 
         # Check if the content is SCM related
         if "SCM Related" in extracted_text:
@@ -68,7 +75,7 @@ def is_scm_related(title,doc_content):
         raise
 
 
-def save_to_json(extracted_data, filename="scm_related_urls.json"):
+def save_to_json(extracted_data: list[dict[str, str]], filename: str = "scm_related_urls.json") -> None:
     """Save the extracted SCM-related URLs to a JSON file."""
     try:
         with open(filename, "w", encoding="utf-8") as json_file:
@@ -79,39 +86,39 @@ def save_to_json(extracted_data, filename="scm_related_urls.json"):
         raise
 
 
-def main():
-    input_file = "output.json"
-    output_file = "scm_related_urls.json"
+def main() -> None:
+    input_file: str = "output.json"
+    output_file: str = "scm_related_urls.json"
 
     # Load the JSON data from the input file
     try:
-        data = load_json(input_file)
+        data: list[dict[str, str]] = load_json(input_file)
     except Exception as e:
         logger.error(f"Failed to load input file {input_file}: {e}")
         return
 
     # Prepare a list to store the SCM-related URLs
-    scm_related_urls = []
-    processed_urls=set()
+    scm_related_urls: list[dict[str, str]] = []
+    processed_urls: set[str] = set()
 
     # Process each document to determine if it's SCM related
     for item in data:
-        url = item['url']
-        title = item['title']
-        description = item['description']
-
+        url: str = item['url']
+        title: str = item['title']
+        description: str = item['description']
 
         if url in processed_urls:
-            logger.info(f"Duplicate URL found: {url},skipping...")
+            logger.info(f"Duplicate URL found: {url}, skipping...")
             continue
+
+        processed_urls.add(url)
+
         # Check if the content is related to SCM
         if description:  # Only check if there is a description
             try:
-                if is_scm_related(title,description):
+                if is_scm_related(title, description):
                     scm_related_urls.append({
                         "url": url,
-                        # "title": title,
-                        # "description": description
                     })
             except Exception as e:
                 logger.error(f"Failed to determine SCM relevance for {url}: {e}")
